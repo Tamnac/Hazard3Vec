@@ -23,13 +23,20 @@ VOBJ_DIR  := $(BUILD_DIR)/obj_dir
 VLIB      := $(VOBJ_DIR)/libV$(TOP).a
 
 VERILATOR_ROOT := $(shell verilator --getenv VERILATOR_ROOT)
-CXX       := g++
+CXX       := g++ -std=c++17
 VERILATOR := verilator
+
+# Detect OS for linker flags
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S),Linux)
+    LDFLAGS += -fuse-ld=gold
+endif
 
 CINCLUDE  := $(VOBJ_DIR) $(VERILATOR_ROOT)/include
 
-VERILATOR_CPP := verilated.cpp verilated_threads.cpp verilated_vcd_c.cpp
-VERILATOR_OBJ := $(addprefix $(BUILD_DIR)/,$(VERILATOR_CPP:.cpp=.o))
+# VERILATOR_CPP := verilated.cpp verilated_threads.cpp verilated_vcd_c.cpp
+# VERILATOR_OBJ := $(addprefix $(BUILD_DIR)/,$(VERILATOR_CPP:.cpp=.o))
+# didn't need on mac, supposedly built in Vtb.mk,
 
 .PHONY: clean all lint vcc vlib
 
@@ -49,10 +56,6 @@ $(BUILD_DIR)/vlib.touch: $(BUILD_DIR)/vcc.touch
 	$(MAKE) VERILATOR_ROOT=$(VERILATOR_ROOT)  -C $(VOBJ_DIR) -f V$(TOP).mk
 	touch $@
 
-# Rule to build verilator support files in parallel
-$(BUILD_DIR)/%.o: $(VERILATOR_ROOT)/include/%.cpp | $(BUILD_DIR)/vlib.touch
-	$(CXX) $(OPT_F) $(addprefix -I ,$(CINCLUDE)) -c $< -o $@
-
 # Create build directory
 $(BUILD_DIR):
 	mkdir -p $@
@@ -62,8 +65,8 @@ $(BUILD_DIR)/tb.o: tb.cpp | $(BUILD_DIR)/vlib.touch
 	$(CXX) $(OPT_F) $(addprefix -D,$(CDEFINES) $(CDEFINES_$(DOTF))) \
 	  $(addprefix -I ,$(CINCLUDE)) -c $< -o $@
 
-$(TBEXEC): $(BUILD_DIR)/tb.o $(VERILATOR_OBJ) | $(BUILD_DIR)
-	$(CXX) $(OPT_F) -o $@ $^ $(wildcard $(VOBJ_DIR)/*.o) -fuse-ld=gold
+$(TBEXEC): $(BUILD_DIR)/tb.o | $(BUILD_DIR)
+	$(CXX) $(OPT_F) -o $@ $^ $(wildcard $(VOBJ_DIR)/*.o) $(LDFLAGS)
 
 clean::
 	rm -rf $(BUILD_DIR) $(TBEXEC)

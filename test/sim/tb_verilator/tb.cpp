@@ -22,6 +22,8 @@
 
 // -----------------------------------------------------------------------------
 
+static double g_sim_time = 0;
+
 static const int MEM_SIZE = 16 * 1024 * 1024;
 static const int N_RESERVATIONS = 2;
 static const uint32_t RESERVATION_ADDR_MASK = 0xfffffff8u;
@@ -478,6 +480,7 @@ int main(int argc, char **argv) {
 
 	bool timed_out = false;
 	for (int64_t cycle = 0; cycle < max_cycles || max_cycles == 0; ++cycle) {
+		g_sim_time = (double)cycle * 2;
 		top->clk = false;
 		top->eval();
 
@@ -694,4 +697,9 @@ int main(int argc, char **argv) {
 	} else {
 		return 0;
 	}
+}
+
+// Required by Verilator for tracing
+double sc_time_stamp() {
+	return g_sim_time;
 }
